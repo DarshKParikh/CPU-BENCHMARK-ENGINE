@@ -19,7 +19,7 @@ void write_csv(const std::string& path, const std::vector<BenchmarkResult>& resu
         std::cerr << "Warning: could not write CSV file: " << path << '\n';
         return;
     }
-    out << "workload,threads,seconds,operations,operations_per_second,checksum,working_set_bytes_per_thread,bytes_per_second\n";
+    out << "workload,threads,seconds,operations,operations_per_second,checksum,working_set_bytes_per_thread,bytes_per_second,trial\n";
     for (const auto& r : results) {
         out << r.workload << ',' << r.threads << ',' << std::setprecision(10) << r.seconds
             << ',' << r.operations << ',' << r.ops_per_second << ',' << r.checksum << ',';
@@ -28,7 +28,7 @@ void write_csv(const std::string& path, const std::vector<BenchmarkResult>& resu
         } else {
             out << ',';
         }
-        out << '\n';
+        out << ',' << r.trial << '\n';
     }
     std::cout << "\nCSV results saved to: " << path << '\n';
 }

@@ -92,6 +92,7 @@ cmake --build build --config Release
 |---|---|---|
 | `--duration N` | Seconds each workload/thread-count test runs | `2` |
 | `--max-threads N` | Test thread counts from 1 through N | Hardware concurrency |
+| `--trials N` | Repeat each workload and thread count N times (1–100) | `1` |
 | `--csv FILE` | Output CSV path (missing folders are created) | `results/benchmark_results.csv` |
 | `--help` | Show usage | — |
 
@@ -106,7 +107,7 @@ Example shorter smoke test:
 Results are printed to the console and saved to CSV with these columns:
 
 ```text
-workload,threads,seconds,operations,operations_per_second,checksum,working_set_bytes_per_thread,bytes_per_second
+workload,threads,seconds,operations,operations_per_second,checksum,working_set_bytes_per_thread,bytes_per_second,trial
 ```
 
 ## Understanding the results
@@ -118,20 +119,21 @@ bandwidth limits, scheduling overhead, or thermal/power constraints.
 
 The workloads do different amounts of work per operation, so do **not** compare
 the raw ops/s number between different workload types as if they were equivalent.
-Run several times under similar conditions and compare medians for more reliable
-results. Close intensive background tasks and keep the machine's power mode
-consistent.
+Use `--trials 5` to print median throughput for each workload and thread count.
+The CSV keeps each trial's measurements, indexed from 1 within each group.
+Close intensive background tasks and keep the machine's power mode consistent.
 
 ## Engineering notes and limitations
 
-- Each test creates a fresh set of worker threads and runs for a fixed wall-clock
-  duration. The reported elapsed time includes thread startup and shutdown.
+- Each trial creates fresh workers and waits for them to finish setup before
+  releasing them together. Elapsed time measures the interval from release to
+  the stop signal. Workers publish their counts and checksums after the timed loop.
 - The memory test increments each element of a private 2 MiB buffer in order.
   Its throughput counts 16 logical bytes per update, an 8-byte load and an
   8-byte store. Actual memory bus traffic depends on caching. The memory columns
   are blank for the other workloads.
-- The prime workload uses trial division, so its throughput is intentionally
-  different from the other workloads.
+- The prime workload uses trial division and reports the number of primes found
+  in the checksum column.
 - This is an educational benchmarking project, not a replacement for established
   tools such as SPEC CPU or a carefully controlled performance lab.
 - Results vary with CPU frequency scaling, thermal state, operating system,
@@ -141,6 +143,6 @@ consistent.
 
 - Add JSON output and charts for scaling efficiency.
 - Add configurable working-set sizes and random memory access.
-- Add warm-up runs, repeated trials, and median/percentile reporting.
+- Add warm-up runs and percentile reporting.
 - Record CPU model, OS, compiler, and build configuration alongside results.
 - Add benchmark selection flags and per-core affinity controls.

@@ -12,13 +12,15 @@ bool is_prime(std::uint64_t n) {
 
 } // namespace
 
-void prime_worker(const std::atomic<bool>& stop, std::uint64_t& ops, std::uint64_t& checksum, std::uint64_t seed) {
+WorkerResult prime_worker(const AwaitStart& await_start, const std::atomic<bool>& stop, std::uint64_t seed) {
     std::uint64_t candidate = 1000000007ULL + (seed % 10000ULL) * 2ULL;
     std::uint64_t primes_found = 0;
+    std::uint64_t ops = 0;
+    if (!await_start()) return {};
     while (!stop.load(std::memory_order_relaxed)) {
         primes_found += is_prime(candidate);
         candidate += 2;
         ++ops;
     }
-    checksum = primes_found;
+    return {ops, primes_found};
 }
