@@ -32,6 +32,7 @@ cpu-benchmark-engine/
 │   ├── benchmarks.h              # BenchmarkResult struct and worker declarations
 │   └── csv_export.h
 ├── results/                      # generated CSV output (contents are git-ignored)
+├── tests/                        # CLI and CSV smoke test
 ├── CMakeLists.txt
 ├── README.md
 └── .gitignore
@@ -85,6 +86,18 @@ cmake -S . -B build
 cmake --build build --config Release
 .\build\Release\cpu_benchmark.exe --duration 2 --max-threads 8 --csv results\run1.csv
 ```
+
+## Tests
+
+After building, run CTest from the build directory.
+
+```bash
+cd build
+ctest -C Release --output-on-failure
+```
+
+GitHub Actions builds and runs the smoke test in Release mode on Linux, macOS,
+and Windows. The test checks CSV rows, trial summaries, and failure exit codes.
 
 ## Command-line options
 

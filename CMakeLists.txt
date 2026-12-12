@@ -28,3 +28,15 @@ if(MSVC)
 else()
   target_compile_options(cpu_benchmark PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  add_test(
+    NAME benchmark_smoke
+    COMMAND "${CMAKE_COMMAND}"
+      "-DBENCHMARK_EXE=$<TARGET_FILE:cpu_benchmark>"
+      "-DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/benchmark-smoke"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.cmake"
+  )
+  set_tests_properties(benchmark_smoke PROPERTIES TIMEOUT 30)
+endif()
