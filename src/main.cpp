@@ -10,7 +10,6 @@
 #include <numeric>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 using Clock = std::chrono::steady_clock;
@@ -21,7 +20,14 @@ struct Config {
     std::string csv_path = "results/benchmark_results.csv";
 };
 
-static BenchmarkResult run_benchmark(const std::string& name, Worker worker,
+struct Workload {
+    const char* name;
+    Worker worker;
+    std::size_t working_set_bytes_per_thread{};
+    std::size_t bytes_per_operation{};
+};
+
+static BenchmarkResult run_benchmark(const Workload& workload,
                                      unsigned thread_count, double duration) {
     std::atomic<bool> stop{false};
     std::vector<std::thread> threads;
@@ -31,7 +37,7 @@ static BenchmarkResult run_benchmark(const std::string& name, Worker worker,
 
     const auto start = Clock::now();
     for (unsigned i = 0; i < thread_count; ++i) {
-        threads.emplace_back([&, i] { worker(stop, counts[i], checksums[i], 0xABCDEF123456789ULL + i * 7919ULL); });
+        threads.emplace_back([&, i] { workload.worker(stop, counts[i], checksums[i], 0xABCDEF123456789ULL + i * 7919ULL); });
     }
 
     std::this_thread::sleep_for(std::chrono::duration<double>(duration));
@@ -44,8 +50,9 @@ static BenchmarkResult run_benchmark(const std::string& name, Worker worker,
 
     const auto combined_checksum = std::accumulate(checksums.begin(), checksums.end(), std::uint64_t{0},
         [](std::uint64_t a, std::uint64_t b) { return a ^ b; });
-    return {name, thread_count, elapsed, total_ops,
-            elapsed > 0.0 ? static_cast<double>(total_ops) / elapsed : 0.0, combined_checksum};
+    const double ops_per_second = elapsed > 0.0 ? static_cast<double>(total_ops) / elapsed : 0.0;
+    return {workload.name, thread_count, elapsed, total_ops, ops_per_second, combined_checksum,
+            workload.working_set_bytes_per_thread, ops_per_second * workload.bytes_per_operation};
 }
 
 static void print_result(const BenchmarkResult& r) {
@@ -53,7 +60,12 @@ static void print_result(const BenchmarkResult& r) {
               << " | threads " << std::setw(3) << r.threads
               << " | " << std::fixed << std::setprecision(2) << r.seconds << " s"
               << " | " << std::setprecision(0) << r.ops_per_second << " ops/s"
-              << " | checksum " << r.checksum << '\n';
+              << " | checksum " << r.checksum;
+    if (r.working_set_bytes_per_thread != 0) {
+        std::cout << " | " << r.bytes_per_second << " B/s"
+                  << " | " << r.working_set_bytes_per_thread << " B/thread";
+    }
+    std::cout << '\n';
 }
 
 static void print_usage(const char* exe) {
@@ -85,10 +97,10 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const std::vector<std::pair<std::string, Worker>> workloads = {
+    const Workload workloads[] = {
         {"Integer", integer_worker},
         {"Floating", floating_worker},
-        {"Memory", memory_worker},
+        {"Memory", memory_worker, memory_working_set_bytes, memory_bytes_per_operation},
         {"Prime", prime_worker}
     };
 
@@ -99,9 +111,9 @@ int main(int argc, char* argv[]) {
 
     std::vector<BenchmarkResult> results;
     for (const auto& workload : workloads) {
-        std::cout << "== " << workload.first << " workload ==\n";
+        std::cout << "== " << workload.name << " workload ==\n";
         for (unsigned n = 1; n <= config.max_threads; ++n) {
-            auto result = run_benchmark(workload.first, workload.second, n, config.duration_seconds);
+            auto result = run_benchmark(workload, n, config.duration_seconds);
             print_result(result);
             results.push_back(result);
         }

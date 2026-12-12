@@ -106,7 +106,7 @@ Example shorter smoke test:
 Results are printed to the console and saved to CSV with these columns:
 
 ```text
-workload,threads,seconds,operations,operations_per_second,checksum
+workload,threads,seconds,operations,operations_per_second,checksum,working_set_bytes_per_thread,bytes_per_second
 ```
 
 ## Understanding the results
@@ -126,8 +126,10 @@ consistent.
 
 - Each test creates a fresh set of worker threads and runs for a fixed wall-clock
   duration. The reported elapsed time includes thread startup and shutdown.
-- The memory test uses a private 2 MiB buffer per worker. It is a simple access
-  pattern, not a comprehensive memory-bandwidth benchmark.
+- The memory test increments each element of a private 2 MiB buffer in order.
+  Its throughput counts 16 logical bytes per update, an 8-byte load and an
+  8-byte store. Actual memory bus traffic depends on caching. The memory columns
+  are blank for the other workloads.
 - The prime workload uses trial division, so its throughput is intentionally
   different from the other workloads.
 - This is an educational benchmarking project, not a replacement for established
