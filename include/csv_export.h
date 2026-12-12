@@ -6,5 +6,5 @@
 #include <vector>
 
 // Writes results to `path` (creating parent directories if needed).
-// Prints a warning and returns if the file cannot be written.
-void write_csv(const std::string& path, const std::vector<BenchmarkResult>& results);
+// Returns false and prints an error if the file cannot be written.
+bool write_csv(const std::string& path, const std::vector<BenchmarkResult>& results);

@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <exception>
@@ -11,14 +13,18 @@
 #include <iostream>
 #include <mutex>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
 using Clock = std::chrono::steady_clock;
 
+constexpr unsigned max_thread_limit = 1024;
+constexpr unsigned max_trial_limit = 100;
+
 struct Config {
     double duration_seconds = 2.0;
-    unsigned max_threads = std::max(1u, std::thread::hardware_concurrency());
+    unsigned max_threads = std::clamp(std::thread::hardware_concurrency(), 1u, max_thread_limit);
     unsigned trials = 1;
     std::string csv_path = "results/benchmark_results.csv";
 };
@@ -117,29 +123,58 @@ static void print_usage(const char* exe) {
               << "Example: " << exe << " --duration 3 --max-threads 8 --csv results/run1.csv\n";
 }
 
+static bool parse_count(const std::string& value, unsigned limit, unsigned& destination) {
+    const char* end = value.data() + value.size();
+    unsigned count = 0;
+    const auto parsed = std::from_chars(value.data(), end, count);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || count == 0 || count > limit) return false;
+    destination = count;
+    return true;
+}
+
+static bool parse_duration(const std::string& value, double& destination) {
+    std::size_t consumed = 0;
+    try {
+        const double duration = std::stod(value, &consumed);
+        if (consumed != value.size() || !std::isfinite(duration) || duration <= 0.0 || duration > 3600.0) {
+            return false;
+        }
+        destination = duration;
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 int main(int argc, char* argv[]) {
     Config config;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--help" || arg == "-h") { print_usage(argv[0]); return 0; }
-        if (i + 1 >= argc) { print_usage(argv[0]); return 1; }
+        if (arg != "--duration" && arg != "--max-threads" && arg != "--trials" && arg != "--csv") {
+            std::cerr << "Unknown option: " << arg << '\n';
+            return 1;
+        }
+        if (i + 1 >= argc) {
+            std::cerr << "Missing value for " << arg << '\n';
+            return 1;
+        }
         const std::string value = argv[++i];
-        try {
-            if (arg == "--duration") config.duration_seconds = std::stod(value);
-            else if (arg == "--max-threads") config.max_threads = static_cast<unsigned>(std::stoul(value));
-            else if (arg == "--trials") config.trials = static_cast<unsigned>(std::stoul(value));
-            else if (arg == "--csv") config.csv_path = value;
-            else { std::cerr << "Unknown option: " << arg << '\n'; print_usage(argv[0]); return 1; }
-        } catch (...) {
+        bool valid = true;
+        if (arg == "--duration") {
+            valid = parse_duration(value, config.duration_seconds);
+        } else if (arg == "--max-threads") {
+            valid = parse_count(value, max_thread_limit, config.max_threads);
+        } else if (arg == "--trials") {
+            valid = parse_count(value, max_trial_limit, config.trials);
+        } else {
+            valid = !value.empty();
+            config.csv_path = value;
+        }
+        if (!valid) {
             std::cerr << "Invalid value for " << arg << ": " << value << '\n';
             return 1;
         }
-    }
-
-    if (config.duration_seconds <= 0.0 || config.duration_seconds > 3600.0 ||
-        config.max_threads == 0 || config.max_threads > 1024 || config.trials == 0 || config.trials > 100) {
-        std::cerr << "Duration must be in (0, 3600] seconds, max threads in [1, 1024], and trials in [1, 100].\n";
-        return 1;
     }
 
     const Workload workloads[] = {
@@ -187,7 +222,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    write_csv(config.csv_path, results);
+    if (!write_csv(config.csv_path, results)) return 1;
     std::cout << "Benchmark complete. Higher ops/s means more work completed per second\n"
               << "for that workload; compare only like-for-like runs on the same settings.\n";
     return 0;

@@ -65,7 +65,7 @@ Run:
 
 On macOS, you can use `sysctl -n hw.logicalcpu` to check the logical CPU count.
 If `--max-threads` is omitted, the program uses the value reported by
-`std::thread::hardware_concurrency()`.
+`std::thread::hardware_concurrency()`, bounded to 1–1024.
 
 ## Build on Linux
 
@@ -90,11 +90,13 @@ cmake --build build --config Release
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--duration N` | Seconds each workload/thread-count test runs | `2` |
-| `--max-threads N` | Test thread counts from 1 through N | Hardware concurrency |
+| `--duration N` | Seconds per trial, greater than 0 and at most 3600 | `2` |
+| `--max-threads N` | Test thread counts from 1 through N (1–1024) | Hardware concurrency |
 | `--trials N` | Repeat each workload and thread count N times (1–100) | `1` |
 | `--csv FILE` | Output CSV path (missing folders are created) | `results/benchmark_results.csv` |
 | `--help` | Show usage | — |
+
+Invalid arguments and CSV export failures return a nonzero exit status.
 
 Example shorter smoke test:
 
